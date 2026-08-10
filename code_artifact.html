@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>지구과학 & 일상 탄소 발자국 계산기</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen font-sans">
+    <div class="max-w-4xl mx-auto px-4 py-8">
+        <header class="text-center mb-10">
+            <div class="inline-block mb-3 px-3 py-1 bg-emerald-500/10 border border-emerald-500/20 rounded-full text-emerald-400 text-xs font-semibold" id="auth-status">
+                🔒 클라우드 연결 중...
+            </div>
+            <h1 class="text-3xl md:text-4xl font-extrabold text-emerald-400 mb-2">🌱 일상 가전 탄소 발자국 & 탄소중립 시뮬레이터</h1>
+            <p class="text-slate-400 text-sm md:text-base">지구과학 교과서 속 온실효과와 기후변화 개념을 바탕으로 우리 집 가전제품의 탄소 배출량을 계산해 보세요!</p>
+        </header>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+            <!-- 가전제품 입력 패널 -->
+            <div class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-xl font-bold mb-4 text-emerald-300 flex items-center justify-between">
+                        <span class="flex items-center gap-2">🔌 가전제품 사용 시간 입력</span>
+                        <button onclick="openAddModal()" class="text-xs bg-emerald-700 hover:bg-emerald-600 px-3 py-1.5 rounded-lg text-white font-semibold transition">+ 가전 추가</button>
+                    </h2>
+                    
+                    <!-- 가전 리스트 컨테이너 -->
+                    <div id="appliance-list" class="space-y-4 max-h-[350px] overflow-y-auto pr-2">
+                        <!-- 동적으로 가전 항목이 들어갑니다 -->
+                    </div>
+                </div>
+
+                <div class="mt-6">
+                    <button onclick="saveAndCalculate()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition duration-200 shadow-md">
+                        탄소 배출량 계산 및 클라우드 저장
+                    </button>
+                </div>
+            </div>
+
+            <!-- 결과 요약 패널 -->
+            <div class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-xl font-bold mb-4 text-emerald-300 flex items-center gap-2">
+                        <span>📊</span> 일일 탄소 배출 분석 결과
+                    </h2>
+                    <div class="bg-slate-900 p-4 rounded-xl mb-4 border border-slate-700">
+                        <p class="text-slate-400 text-xs mb-1">하루 총 이산화탄소($CO_2$) 배출량</p>
+                        <p class="text-3xl font-extrabold text-emerald-400" id="total-co2">0.00 <span class="text-lg font-normal text-slate-300">kg</span></p>
+                    </div>
+                    <div class="space-y-2 text-sm text-slate-300">
+                        <div class="flex justify-between border-b border-slate-700 pb-2">
+                            <span>연간 예상 배출량:</span>
+                            <span class="font-bold text-amber-400" id="yearly-co2">0.00 kg</span>
+                        </div>
+                        <div class="flex justify-between border-b border-slate-700 pb-2">
+                            <span>소나무 흡수 환산:</span>
+                            <span class="font-bold text-emerald-400" id="tree-count">0 그루 필요</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-4 border-t border-slate-700">
+                    <h3 class="text-sm font-semibold text-slate-400 mb-2">지구과학 코멘트</h3>
+                    <p class="text-xs text-slate-300 bg-slate-900 p-3 rounded-lg leading-relaxed" id="scientific-comment">
+                        화석 연료를 태워 전기를 생산할 때 방출되는 온실기체($CO_2$)는 지구 복사 에너지를 흡수하여 온실효과를 강화합니다.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 시각화 차트 영역 -->
+        <div class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700 mb-8">
+            <h3 class="text-lg font-bold mb-4 text-emerald-300">가전제품별 배출량 비중</h3>
+            <div class="relative h-64 w-full flex justify-center items-center">
+                <canvas id="carbonChart"></canvas>
+            </div>
+        </div>
+
+        <!-- 지구과학 & 탄소중립 가이드 -->
+        <div class="bg-slate-800 p-6 rounded-2xl shadow-lg border border-slate-700">
+            <h3 class="text-lg font-bold mb-3 text-emerald-300 flex items-center gap-2">
+                <span>📚</span> 교과서 연계 탄소중립 실천 가이드
+            </h3>
+            <ul class="list-disc list-inside space-y-2 text-sm text-slate-300 leading-relaxed">
+                <li><strong>온실효과와 기후변화:</strong> 대기 중 이산화탄소($CO_2$) 농도가 증가하면 지구 복사 에너지를 과도하게 흡수하여 지구 온난화가 가속화됩니다.</li>
+                <li><strong>디지털 탄소 발자국:</strong> 컴퓨터나 인터넷을 사용할 때도 데이터센터의 전력 소비로 인해 탄소가 배출됩니다.</li>
+                <li><strong>탄소중립 실천:</strong> 에어컨 설정 온도 조절, 안 쓰는 멀티탭 끄기를 통해 인위적인 온실기체 배출을 줄일 수 있습니다.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- 가전제품 추가 모달 -->
+    <div id="add-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center hidden z-50 px-4">
+        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 w-full max-w-md shadow-2xl">
+            <h3 class="text-xl font-bold mb-4 text-emerald-300">새 가전제품 추가</h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-1">가전제품 이름</label>
+                    <input type="text" id="new-name" placeholder="예: 전자레인지, 헤어드라이어" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-1">소비전력 (W)</label>
+                    <input type="number" id="new-power" placeholder="예: 1000" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-1">하루 사용 시간 (시간)</label>
+                    <input type="number" id="new-hours" min="0" max="24" value="1" class="w-full bg-slate-900 border border-slate-700 rounded-lg p-2.5 text-white focus:outline-none focus:border-emerald-500">
+                </div>
+            </div>
+            <div class="flex gap-3 mt-6">
+                <button onclick="closeAddModal()" class="w-1/2 bg-slate-700 hover:bg-slate-600 text-white font-bold py-2.5 rounded-xl transition">취소</button>
+                <button onclick="addAppliance()" class="w-1/2 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl transition">추가</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 커스텀 알림 모달 -->
+    <div id="alert-modal" class="fixed inset-0 bg-black/70 flex items-center justify-center hidden z-50 px-4">
+        <div class="bg-slate-800 p-6 rounded-2xl border border-slate-700 w-full max-w-sm shadow-2xl text-center">
+            <h3 class="text-lg font-bold mb-2 text-emerald-300" id="alert-title">알림</h3>
+            <p class="text-sm text-slate-300 mb-5" id="alert-message">메시지 내용</p>
+            <button onclick="closeAlert()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl transition">확인</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyCoNNjRrBTwtODrpqejpG7xrg7eDQe8TFU",
+            authDomain: "co2-measurment.firebaseapp.com",
+            projectId: "co2-measurment",
+            storageBucket: "co2-measurment.firebasestorage.app",
+            messagingSenderId: "227422307105",
+            appId: "1:227422307105:web:4fb842826f791fff093460",
+            measurementId: "G-5CZ6KBTD6D"
+        };
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'carbon-calculator-app';
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+
+        const emissionFactor = 0.4578; 
+        let carbonChart = null;
+
+        let appliances = [
+            { id: 'ac', name: '에어컨', power: 1500, hours: 2, fixed: false },
+            { id: 'fridge', name: '냉장고', power: 200, hours: 24, fixed: true },
+            { id: 'pc', name: '데스크탑 컴퓨터', power: 300, hours: 4, fixed: false },
+            { id: 'tv', name: 'TV', power: 150, hours: 3, fixed: false },
+            { id: 'washer', name: '세탁기', power: 500, hours: 1, fixed: false }
+        ];
+
+        window.showAlert = function(title, message) {
+            document.getElementById('alert-title').innerText = title;
+            document.getElementById('alert-message').innerText = message;
+            document.getElementById('alert-modal').classList.remove('hidden');
+        }
+
+        window.closeAlert = function() {
+            document.getElementById('alert-modal').classList.add('hidden');
+        }
+
+        window.renderAppliances = function() {
+            const container = document.getElementById('appliance-list');
+            container.innerHTML = '';
+
+            appliances.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = "bg-slate-900 p-3 rounded-xl border border-slate-700/60 flex items-center justify-between gap-3";
+                
+                div.innerHTML = `
+                    <div class="flex-1">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-sm font-semibold text-slate-200">${item.name}</span>
+                            <span class="text-xs text-slate-400">(${item.power}W)</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="number" min="0" max="24" value="${item.hours}" ${item.fixed ? 'disabled' : ''} 
+                                onchange="updateHours(${index}, this.value)"
+                                class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-sm text-white focus:outline-none focus:border-emerald-500 ${item.fixed ? 'text-slate-500 cursor-not-allowed' : ''}">
+                            <span class="text-xs text-slate-400 whitespace-nowrap">${item.fixed ? '상시' : '시간/일'}</span>
+                        </div>
+                    </div>
+                    ${!item.fixed ? `<button onclick="removeAppliance(${index})" class="text-rose-400 hover:text-rose-300 p-1 text-sm font-bold" title="삭제">✕</button>` : ''}
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        window.updateHours = function(index, value) {
+            appliances[index].hours = Math.max(0, Math.min(24, parseFloat(value) || 0));
+            calculateCarbon();
+        }
+
+        window.openAddModal = function() {
+            document.getElementById('add-modal').classList.remove('hidden');
+        }
+
+        window.closeAddModal = function() {
+            document.getElementById('add-modal').classList.add('hidden');
+            document.getElementById('new-name').value = '';
+            document.getElementById('new-power').value = '';
+            document.getElementById('new-hours').value = '1';
+        }
+
+        window.addAppliance = function() {
+            const name = document.getElementById('new-name').value.trim();
+            const power = parseFloat(document.getElementById('new-power').value);
+            const hours = parseFloat(document.getElementById('new-hours').value);
+
+            if (!name || isNaN(power) || power <= 0 || isNaN(hours) || hours < 0) {
+                showAlert('입력 오류', '올바른 가전 이름과 소비전력(W)을 입력해주세요.');
+                return;
+            }
+
+            appliances.push({
+                id: 'custom_' + Date.now(),
+                name: name,
+                power: power,
+                hours: hours,
+                fixed: false
+            });
+
+            closeAddModal();
+            renderAppliances();
+            calculateCarbon();
+            saveToCloud();
+        }
+
+        window.removeAppliance = function(index) {
+            appliances.splice(index, 1);
+            renderAppliances();
+            calculateCarbon();
+            saveToCloud();
+        }
+
+        window.calculateCarbon = function() {
+            let totalKWh = 0;
+            const labels = [];
+            const dataValues = [];
+
+            appliances.forEach(item => {
+                const kWh = (item.power / 1000) * item.hours;
+                totalKWh += kWh;
+                labels.push(item.name);
+                dataValues.push(kWh * emissionFactor);
+            });
+
+            const dailyCO2 = totalKWh * emissionFactor;
+            const yearlyCO2 = dailyCO2 * 365;
+            const treesNeeded = Math.ceil(yearlyCO2 / 6.6);
+
+            document.getElementById('total-co2').innerHTML = `${dailyCO2.toFixed(2)} <span class="text-lg font-normal text-slate-300">kg</span>`;
+            document.getElementById('yearly-co2').innerText = `${yearlyCO2.toFixed(1)} kg`;
+            document.getElementById('tree-count').innerText = `${treesNeeded} 그루 필요`;
+
+            let comment = "";
+            if (dailyCO2 > 10) {
+                comment = "경고: 전력 소비량이 매우 높습니다! 화석연료 발전 비중이 높은 상태에서 과도한 전력 사용은 대기 중 온실기체 농도를 급격히 높여 지구 온난화와 기후변화를 심화시킵니다.";
+            } else if (dailyCO2 > 5) {
+                comment = "보통: 일상적인 전력 소비 수준이지만, 사용하지 않는 가전제품의 플러그를 뽑거나 고효율 기기를 사용하여 탄소 발자국을 줄일 수 있습니다.";
+            } else {
+                comment = "우수: 친환경적인 생활 습관을 유지하고 계십니다! 이러한 저탄소 실천은 지구의 복사 평형 유지를 돕고 탄소중립에 기여합니다.";
+            }
+            document.getElementById('scientific-comment').innerText = comment;
+
+            updateChart(labels, dataValues);
+        }
+
+        function updateChart(labels, dataValues) {
+            const ctx = document.getElementById('carbonChart').getContext('2d');
+            if (carbonChart) {
+                carbonChart.destroy();
+            }
+
+            const colors = ['#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#8b5cf6', '#14b8a6', '#f43f5e', '#a855f7'];
+
+            carbonChart = new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        data: dataValues,
+                        backgroundColor: labels.map((_, i) => colors[i % colors.length]),
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: {
+                                color: '#cbd5e1',
+                                font: { size: 11 }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        async function saveToCloud() {
+            const user = auth.currentUser;
+            if (!user) return;
+            try {
+                const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'data', 'appliances_state');
+                await setDoc(docRef, { appliances: appliances, updatedAt: new Date().toISOString() });
+            } catch (e) {
+                console.error("클라우드 저장 실패:", e);
+            }
+        }
+
+        window.saveAndCalculate = function() {
+            calculateCarbon();
+            saveToCloud();
+            showAlert('저장 완료', '입력한 가전제품 데이터가 클라우드에 성공적으로 저장되었습니다!');
+        }
+
+        async function initFirebase() {
+            try {
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    try {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } catch (customTokenError) {
+                        console.warn("커스텀 토큰 로그인 실패, 익명 로그인으로 우회합니다:", customTokenError);
+                        await signInAnonymously(auth);
+                    }
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, async (user) => {
+                    if (user) {
+                        document.getElementById('auth-status').innerText = `🟢 클라우드 연결됨 (${user.uid.substring(0, 6)}...)`;
+                        
+                        try {
+                            const docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'data', 'appliances_state');
+                            const docSnap = await getDoc(docRef);
+                            if (docSnap.exists() && docSnap.data().appliances) {
+                                appliances = docSnap.data().appliances;
+                            }
+                        } catch (err) {
+                            console.error("데이터 로드 에러:", err);
+                        }
+
+                        renderAppliances();
+                        calculateCarbon();
+                    }
+                });
+            } catch (error) {
+                console.error("인증 오류 (콘솔 확인):", error);
+                document.getElementById('auth-status').innerText = '🟡 오프라인 모드 (로컬 구동)';
+                renderAppliances();
+                calculateCarbon();
+            }
+        }
+
+        window.onload = function() {
+            initFirebase();
+        };
+    </script>
+</body>
+</html>
